@@ -4,8 +4,11 @@ CISO Operator publishes signed container images for Attestra Cryptographic Postu
 
 | Image | Use | Release |
 | --- | --- | --- |
-| Attestra CBOM Collector | Process selected cryptographic inventories and observations offline for review and import. | [0.3.0](https://github.com/orgs/cisooperator/packages/container/attestra-cbom-collector/1705364383?tag=0.3.0) |
-| Attestra Private TLS Probe | Observe the certificate and TLS settings of one approved private endpoint from your environment. | [0.1.0](https://github.com/orgs/cisooperator/packages/container/attestra-net-probe/1705365650?tag=0.1.0) |
+| Attestra CBOM Collector | Process selected cryptographic inventories and observations offline for review and import. | [0.3.1](https://github.com/orgs/cisooperator/packages/container/attestra-cbom-collector/1705680363?tag=0.3.1) |
+| Attestra Private TLS Probe | Observe the certificate and TLS settings of one approved private endpoint from your environment. | [0.3.1](https://github.com/orgs/cisooperator/packages/container/attestra-net-probe/1705681068?tag=0.3.1) |
+
+- [Docker CBOM quickstart](CBOM-QUICKSTART.md) uses a pinned upstream scanner and a disposable certificate to produce an importable CycloneDX file.
+- [Private TLS quickstart](TLS-QUICKSTART.md) explains approved endpoints and shows a local test.
 
 ## Verify and pull
 
@@ -14,8 +17,8 @@ Install Docker and Cosign on a machine you control. Save the [Attestra release v
 Set the reference for the image you need. Each reference includes the release digest so your pull selects the exact signed image.
 
 ```sh
-COLLECTOR='ghcr.io/cisooperator/attestra-cbom-collector@sha256:f4d8d122d053aa73ed76d129b3d309139da3ce9c6b3f15cea08f30b2695df2a2'
-TLS_PROBE='ghcr.io/cisooperator/attestra-net-probe@sha256:c72d6d0d4e86a0ae8d90cd85b24ab2de84e519dd1c462d4b3b4c7dc97e4dcada'
+COLLECTOR='ghcr.io/cisooperator/attestra-cbom-collector@sha256:c2f5c1822ac0c29a9f55aff23bee4c335899ec19347ebb31bef30b17ab594452'
+TLS_PROBE='ghcr.io/cisooperator/attestra-net-probe@sha256:67361c3265746554eea8aa775bcf364a9f93c6ec54427ad32ea5d2d46ca7931e'
 ```
 
 To get the collector:
@@ -39,5 +42,7 @@ Cosign verifies each digest and signature against the published release key. The
 1. For a CBOM inventory, produce CycloneDX JSON with your approved upstream tool. Process only the selected export with the collector and run the collector with Docker networking disabled.
 2. For private TLS evidence, use a local, time-bounded approval for the exact endpoint. Run the probe in your environment and process its export with the offline collector. Keep approval files and endpoint mappings local.
 3. Review the collector output. In your Attestra workspace, open **Cryptographic Posture** and select **Import CBOM** or **Import TLS observations** for the reviewed JSON.
+
+Collect and import distinct evidence sources separately to make findings easier to triage. Use a generic filename such as `bundled-ca-store.cdx.json` or `dependency-fixtures.cdx.json` for each CBOM. Attestra uses the uploaded filename as the import run’s source label and deduplicates matching sanitized assets within a business system. Use **Import TLS observations** for private handshake results. Keep hostnames, customer names, and local paths out of those labels.
 
 Use your Attestra support channel for product or release questions. Keep customer artifacts and credentials out of public GitHub posts.
