@@ -69,11 +69,12 @@ collect_cbom() {
   (
     set -eu
     label=$1
+    shift
     docker run --rm --pull never --network none --read-only --cap-drop ALL \
       --security-opt no-new-privileges=true --user "$(id -u):$(id -g)" \
       --mount "type=bind,source=$scratch/raw/$label.cdx.json,target=/input/bom.cdx.json,readonly" \
       --mount "type=bind,source=$scratch/review,target=/output" \
-      "$COLLECTOR" --cbom /input/bom.cdx.json --output "/output/$label.cdx.json"
+      "$COLLECTOR" --cbom /input/bom.cdx.json --output "/output/$label.cdx.json" "$@"
   )
 }
 
@@ -89,7 +90,7 @@ Theia emits a CycloneDX 1.6 CBOM for this sample. The collector writes `review/d
 
 The collector accepts **2 MiB (2,097,152 bytes) per input file**. Break a large inventory into independently scanned directories so each produces a complete JSON document. Run the collector separately for each group. This also keeps each run within the maximum of 1,000 distinct sanitized assets and lets you see each evidence source as a separate import.
 
-Try the split workflow with two synthetic directories containing distinct certificates.
+Try the split workflow with one synthetic CA-store directory and one synthetic dependency test-fixture directory. The collector's `--source-category` option sets the category for the selected assets. Use it when you can verify that the entire group belongs to that category. Leave it off for unclassified assets.
 
 ```sh
 mkdir "$scratch/ca-inventory" "$scratch/dependency-fixtures"
@@ -99,11 +100,22 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
   -keyout /dev/null -out "$scratch/dependency-fixtures/test-example.crt"
 
 scan_cbom "$scratch/ca-inventory" bundled-ca-store &&
-  collect_cbom bundled-ca-store &&
+  collect_cbom bundled-ca-store --source-category bundled-ca-store &&
   scan_cbom "$scratch/dependency-fixtures" dependency-fixtures &&
-  collect_cbom dependency-fixtures &&
+  collect_cbom dependency-fixtures --source-category dependency-test-fixture &&
   wc -c "$scratch/review/bundled-ca-store.cdx.json" \
         "$scratch/review/dependency-fixtures.cdx.json"
 ```
 
-Import the two reviewed files separately. Pick generic labels that describe the source type or business system. If a group still exceeds an input or output limit, divide that group into smaller directories and rescan.
+Confirm the collector wrote the allowlisted `attestra:source-category` property on the sanitized assets.
+
+```sh
+jq -r '[.components[].properties[]? |
+        select(.name == "attestra:source-category") | .value] | unique[]' \
+  "$scratch/review/bundled-ca-store.cdx.json" \
+  "$scratch/review/dependency-fixtures.cdx.json"
+```
+
+Expect `bundled-ca-store` for the first file and `dependency-test-fixture` for the second. Attestra uses this property to categorize evidence. The generic uploaded filename labels the import run.
+
+Import the two reviewed files separately. If a group still exceeds an input or output limit, divide that group into smaller directories and rescan.

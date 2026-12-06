@@ -4,7 +4,7 @@ The Attestra Private TLS Probe measures one approved endpoint from a Docker runn
 
 ## Prepare the approval file
 
-Use a UTF-8 JSON file of at most 4 KiB. Include the four required fields below. Add the optional `port` when the endpoint uses a port other than 443.
+Use a UTF-8 JSON file of at most 4 KiB. Include each of the four required fields below once. Add the optional `port` when the endpoint uses a port other than 443.
 
 | Field | Accepted value |
 | --- | --- |
@@ -18,7 +18,7 @@ Supply a readable bundle of public CA certificates to `--ca` if the endpoint use
 
 ### Diagnose a rejected approval
 
-Version 0.3.2 groups errors in `ipv4`, `hostname`, `endpointId`, and the required fields under one approval message. Use this optional local check to identify each rejected field. It performs no network operations.
+Run this optional local check before starting the probe. It identifies errors in known fields and rejects duplicate keys before checking field values. Unknown keys and field values stay out of its messages. It performs no network operations.
 
 ```sh
 python3 - approval.json <<'PY'
@@ -26,18 +26,36 @@ from datetime import datetime, timezone
 from ipaddress import IPv4Address, ip_address, ip_network
 import json, pathlib, re, sys, uuid
 
+required = {"ipv4", "hostname", "endpointId", "expiresAt"}
+allowed = required | {"port"}
+
+class DuplicateField(ValueError):
+    pass
+
+def unique_fields(pairs):
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            if name in allowed:
+                raise DuplicateField(f"{name}: include this field only once.")
+            raise DuplicateField("Approval JSON contains a repeated field.")
+        fields[name] = value
+    return fields
+
 path = pathlib.Path(sys.argv[1])
-if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 4096:
-    sys.exit("approval.json must be a readable regular file of 1 to 4096 bytes.")
 try:
-    data = json.loads(path.read_text(encoding="utf-8"))
-except (OSError, ValueError) as error:
-    sys.exit(f"approval.json must contain valid UTF-8 JSON: {error}")
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 4096:
+        sys.exit("approval.json must be a readable regular file of 1 to 4096 bytes.")
+    data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+except DuplicateField as error:
+    sys.exit(str(error))
+except (OSError, ValueError, RecursionError):
+    sys.exit("approval.json must be readable and contain valid UTF-8 JSON.")
 if not isinstance(data, dict):
     sys.exit("approval.json must contain one JSON object.")
-required = {"ipv4", "hostname", "endpointId", "expiresAt"}
 errors = [f"{name}: required field is missing." for name in sorted(required - data.keys())]
-errors += [f"{name}: unexpected field." for name in sorted(data.keys() - required - {"port"})]
+if data.keys() - allowed:
+    errors.append("Approval JSON contains an unexpected field.")
 address = data.get("ipv4")
 try:
     addr = ip_address(address) if isinstance(address, str) else None
@@ -96,7 +114,7 @@ Review the observation's `status`, `reason`, `nameMatches`, and `chainTrusted` b
 
 ## Run the disposable private TLS smoke test
 
-[Verify both v0.3.2 signatures and pull both images](README.md#verify-and-pull). Use a local test runner with Docker in Linux-container mode, a POSIX shell, Python 3, and permission to create an internal bridge network.
+[Verify both v0.3.3 signatures and pull both images](README.md#verify-and-pull). Use a local test runner with Docker in Linux-container mode, a POSIX shell, Python 3, and permission to create an internal bridge network.
 
 Clone or download this repository. From its directory, run [tls-smoke-test.sh](tls-smoke-test.sh).
 

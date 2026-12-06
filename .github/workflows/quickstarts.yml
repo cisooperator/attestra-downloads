@@ -1,0 +1,22 @@
+name: Quickstart checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate scripts and docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check smoke script shell syntax
+        run: sh -n ./tls-smoke-test.sh
+      - name: Test documented approval parser and image pins
+        run: python3 tests/check_quickstarts.py
