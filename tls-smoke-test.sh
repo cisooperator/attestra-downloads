@@ -1,9 +1,9 @@
 #!/bin/sh
 
-# Runs a disposable TLS endpoint using the verified Attestra v0.3.2 images.
+# Runs a disposable TLS endpoint using the verified Attestra v0.3.3 images.
 set -eu
-collector='ghcr.io/cisooperator/attestra-cbom-collector@sha256:137411cc3cd6dec307f18b1e4610a9d8f1e5d5bd94fd348028ea39ed26e935b4'
-probe='ghcr.io/cisooperator/attestra-net-probe@sha256:15bc701df735aab6ca3a72f65f0ff479001faa7e7447a1b0619591ee8eb07e7e'
+collector='ghcr.io/cisooperator/attestra-cbom-collector@sha256:49d803034feb77d58cfebb1171499056c344312ece2f19bd410a9e36082ad231'
+probe='ghcr.io/cisooperator/attestra-net-probe@sha256:82e1aabd5172134b05416b26a069783a87cca6e80c6927c6de6d1753bd618f0e'
 docker image inspect "$collector" "$probe" >/dev/null
 work=$(mktemp -d "${TMPDIR:-/tmp}/attestra-tls.XXXXXX")
 network="lab-$(basename "$work")"

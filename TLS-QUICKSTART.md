@@ -18,7 +18,7 @@ Supply a readable bundle of public CA certificates to `--ca` if the endpoint use
 
 ### Diagnose a rejected approval
 
-Version 0.3.2 groups errors in `ipv4`, `hostname`, `endpointId`, and the required fields under one approval message. This optional local check identifies errors in known fields and rejects duplicate keys before checking field values. Unknown keys and field values stay out of its messages. It performs no network operations.
+Run this optional local check before starting the probe. It identifies errors in known fields and rejects duplicate keys before checking field values. Unknown keys and field values stay out of its messages. It performs no network operations.
 
 ```sh
 python3 - approval.json <<'PY'
@@ -114,7 +114,7 @@ Review the observation's `status`, `reason`, `nameMatches`, and `chainTrusted` b
 
 ## Run the disposable private TLS smoke test
 
-[Verify both v0.3.2 signatures and pull both images](README.md#verify-and-pull). Use a local test runner with Docker in Linux-container mode, a POSIX shell, Python 3, and permission to create an internal bridge network.
+[Verify both v0.3.3 signatures and pull both images](README.md#verify-and-pull). Use a local test runner with Docker in Linux-container mode, a POSIX shell, Python 3, and permission to create an internal bridge network.
 
 Clone or download this repository. From its directory, run [tls-smoke-test.sh](tls-smoke-test.sh).
 
