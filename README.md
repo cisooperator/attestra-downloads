@@ -4,8 +4,8 @@ CISO Operator publishes signed container images for Attestra Cryptographic Postu
 
 | Image | Use | Release |
 | --- | --- | --- |
-| Attestra CBOM Collector | Process selected cryptographic inventories and observations offline for review and import. | [0.3.1](https://github.com/orgs/cisooperator/packages/container/attestra-cbom-collector/1705680363?tag=0.3.1) |
-| Attestra Private TLS Probe | Observe the certificate and TLS settings of one approved private endpoint from your environment. | [0.3.1](https://github.com/orgs/cisooperator/packages/container/attestra-net-probe/1705681068?tag=0.3.1) |
+| Attestra CBOM Collector | Process selected cryptographic inventories and observations offline for review and import. | [0.3.2](https://github.com/orgs/cisooperator/packages/container/attestra-cbom-collector/1707167510?tag=0.3.2) |
+| Attestra Private TLS Probe | Observe the certificate and TLS settings of one approved private endpoint from your environment. | [0.3.2](https://github.com/orgs/cisooperator/packages/container/attestra-net-probe/1707168097?tag=0.3.2) |
 
 - [Docker CBOM quickstart](CBOM-QUICKSTART.md) uses a pinned upstream scanner and a disposable certificate to produce an importable CycloneDX file.
 - [Private TLS quickstart](TLS-QUICKSTART.md) explains approved endpoints and shows a local test.
@@ -17,8 +17,8 @@ Install Docker and Cosign on a machine you control. Save the [Attestra release v
 Set the reference for the image you need. Each reference includes the release digest so your pull selects the exact signed image.
 
 ```sh
-COLLECTOR='ghcr.io/cisooperator/attestra-cbom-collector@sha256:c2f5c1822ac0c29a9f55aff23bee4c335899ec19347ebb31bef30b17ab594452'
-TLS_PROBE='ghcr.io/cisooperator/attestra-net-probe@sha256:67361c3265746554eea8aa775bcf364a9f93c6ec54427ad32ea5d2d46ca7931e'
+COLLECTOR='ghcr.io/cisooperator/attestra-cbom-collector@sha256:137411cc3cd6dec307f18b1e4610a9d8f1e5d5bd94fd348028ea39ed26e935b4'
+TLS_PROBE='ghcr.io/cisooperator/attestra-net-probe@sha256:15bc701df735aab6ca3a72f65f0ff479001faa7e7447a1b0619591ee8eb07e7e'
 ```
 
 To get the collector:

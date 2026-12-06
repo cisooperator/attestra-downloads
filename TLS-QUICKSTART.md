@@ -18,7 +18,7 @@ Supply a readable bundle of public CA certificates to `--ca` if the endpoint use
 
 ### Diagnose a rejected approval
 
-Version 0.3.1 groups errors in `ipv4`, `hostname`, `endpointId`, and the required fields under one approval message. Use this optional local check to identify each rejected field. It performs no network operations.
+Version 0.3.2 groups errors in `ipv4`, `hostname`, `endpointId`, and the required fields under one approval message. Use this optional local check to identify each rejected field. It performs no network operations.
 
 ```sh
 python3 - approval.json <<'PY'
@@ -96,15 +96,15 @@ Review the observation's `status`, `reason`, `nameMatches`, and `chainTrusted` b
 
 ## Run the disposable Docker lab
 
-Verify and pull both v0.3.1 images first. The images support Linux AMD64 and ARM64. Use Docker in Linux-container mode with a POSIX shell and Python 3 on the host. Run the lab in a writable directory on a local test runner with permission to create an internal bridge network. It generates a short-lived fixture key and certificate, starts a direct TLS listener on port 8443 on an internal Docker network, and uses the offline collector to validate the result. Docker publishes no port to the host. Use the generated certificate and key for this disposable lab only. The lab removes its server, network, and key and retains the two JSON files in the output directory.
+Verify and pull both v0.3.2 images first. The images support Linux AMD64 and ARM64. Use Docker in Linux-container mode with a POSIX shell and Python 3 on the host. Run the lab in a writable directory on a local test runner with permission to create an internal bridge network. It generates a short-lived fixture key and certificate, starts a direct TLS listener on port 8443 on an internal Docker network, and uses the offline collector to validate the result. Docker publishes no port to the host. Use the generated certificate and key for this disposable lab only. The lab removes its server, network, and key and retains the two JSON files in the output directory.
 
 If Docker reports a subnet overlap, change both `subnet` and `endpoint` to an unused private subnet and an address within it. [Verify and pull the signed images](README.md#verify-and-pull)
 
 ```sh
 (
   set -eu
-  collector='ghcr.io/cisooperator/attestra-cbom-collector@sha256:c2f5c1822ac0c29a9f55aff23bee4c335899ec19347ebb31bef30b17ab594452'
-  probe='ghcr.io/cisooperator/attestra-net-probe@sha256:67361c3265746554eea8aa775bcf364a9f93c6ec54427ad32ea5d2d46ca7931e'
+  collector='ghcr.io/cisooperator/attestra-cbom-collector@sha256:137411cc3cd6dec307f18b1e4610a9d8f1e5d5bd94fd348028ea39ed26e935b4'
+  probe='ghcr.io/cisooperator/attestra-net-probe@sha256:15bc701df735aab6ca3a72f65f0ff479001faa7e7447a1b0619591ee8eb07e7e'
   docker image inspect "$collector" "$probe" >/dev/null
   work=$(mktemp -d "${TMPDIR:-/tmp}/attestra-tls.XXXXXX")
   out=$(mktemp -d "$PWD/attestra-tls-output.XXXXXX")
