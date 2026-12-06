@@ -94,118 +94,39 @@ docker run --rm --pull never --network "$PROBE_NETWORK" --read-only \
 
 Review the observation's `status`, `reason`, `nameMatches`, and `chainTrusted` before interpreting the results.
 
-## Run the disposable Docker lab
+## Run the disposable private TLS smoke test
 
-Verify and pull both v0.3.2 images first. The images support Linux AMD64 and ARM64. Use Docker in Linux-container mode with a POSIX shell and Python 3 on the host. Run the lab in a writable directory on a local test runner with permission to create an internal bridge network. It generates a short-lived fixture key and certificate, starts a direct TLS listener on port 8443 on an internal Docker network, and uses the offline collector to validate the result. Docker publishes no port to the host. Use the generated certificate and key for this disposable lab only. The lab removes its server, network, and key and retains the two JSON files in the output directory.
+[Verify both v0.3.2 signatures and pull both images](README.md#verify-and-pull). Use a local test runner with Docker in Linux-container mode, a POSIX shell, Python 3, and permission to create an internal bridge network.
 
-If Docker reports a subnet overlap, change both `subnet` and `endpoint` to an unused private subnet and an address within it. [Verify and pull the signed images](README.md#verify-and-pull)
+Clone or download this repository. From its directory, run [tls-smoke-test.sh](tls-smoke-test.sh).
 
 ```sh
-(
-  set -eu
-  collector='ghcr.io/cisooperator/attestra-cbom-collector@sha256:137411cc3cd6dec307f18b1e4610a9d8f1e5d5bd94fd348028ea39ed26e935b4'
-  probe='ghcr.io/cisooperator/attestra-net-probe@sha256:15bc701df735aab6ca3a72f65f0ff479001faa7e7447a1b0619591ee8eb07e7e'
-  docker image inspect "$collector" "$probe" >/dev/null
-  work=$(mktemp -d "${TMPDIR:-/tmp}/attestra-tls.XXXXXX")
-  out=$(mktemp -d "$PWD/attestra-tls-output.XXXXXX")
-  network="lab-$(basename "$work")"
-  server="$network-server"
-  subnet=10.231.53.0/28
-  endpoint=10.231.53.4
-  hostname=demo.test
-  port=8443
-  runner_user="$(id -u):$(id -g)"
-  created_network=
-  created_server=
-  cleanup() {
-    if [ "$created_server" ]; then docker rm -f "$server" >/dev/null 2>&1 || true; fi
-    if [ "$created_network" ]; then docker network rm "$network" >/dev/null 2>&1 || true; fi
-    rm -rf "$work"
-  }
-  trap cleanup EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  mkdir "$work/cert" "$work/input"
-
-  docker run --rm --pull never --network none --user "$runner_user" \
-    --mount "type=bind,source=$work/cert,target=/cert" \
-    --entrypoint /usr/bin/openssl "$collector" \
-    req -new -x509 -newkey rsa:2048 -nodes -days 1 \
-    -subj "/CN=$hostname" -addext "subjectAltName=DNS:$hostname" \
-    -addext 'basicConstraints=critical,CA:TRUE' \
-    -keyout /cert/demo.key -out /cert/demo.pem 2>"$work/cert-generation.log" || {
-      cat "$work/cert-generation.log" >&2
-      exit 1
-    }
-  cp "$work/cert/demo.pem" "$work/input/ca.pem"
-
-  docker network create --internal --subnet "$subnet" "$network" >/dev/null
-  created_network=yes
-  test "$(docker network inspect "$network" --format '{{.Internal}}')" = true
-  docker run -d --rm --pull never --name "$server" --network "$network" \
-    --ip "$endpoint" --read-only --user "$runner_user" --cap-drop ALL \
-    --security-opt no-new-privileges \
-    --mount "type=bind,source=$work/cert,target=/cert,readonly" \
-    --entrypoint /usr/bin/openssl "$collector" \
-    s_server -accept "$port" -tls1_3 -groups X25519 \
-    -ciphersuites TLS_AES_256_GCM_SHA384 \
-    -cert /cert/demo.pem -key /cert/demo.key -quiet -ign_eof >/dev/null
-  created_server=yes
-
-  attempts=0
-  until docker exec "$server" /bin/sh -c \
-    'grep -qs ":20FB.* 0A " /proc/net/tcp /proc/net/tcp6'; do
-    attempts=$((attempts + 1))
-    if [ "$attempts" -ge 20 ]; then
-      docker logs "$server" >&2
-      exit 1
-    fi
-    sleep 1
-  done
-
-  python3 - "$work/input/approval.json" "$endpoint" "$hostname" "$port" <<'PY'
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-import json, sys, uuid
-path, endpoint, hostname, port = sys.argv[1:]
-expiry = datetime.now(timezone.utc) + timedelta(minutes=5)
-Path(path).write_text(json.dumps({
-    "ipv4": endpoint,
-    "hostname": hostname,
-    "endpointId": str(uuid.uuid4()),
-    "expiresAt": expiry.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-    "port": int(port),
-}), encoding="utf-8")
-PY
-
-  docker run --rm --pull never --network "$network" --read-only \
-    --user "$runner_user" --cap-drop ALL --security-opt no-new-privileges \
-    --mount "type=bind,source=$work/input,target=/input,readonly" \
-    --mount "type=bind,source=$out,target=/out" \
-    "$probe" --approval /input/approval.json --ca /input/ca.pem \
-    --output /out/observation.json
-
-  docker run --rm --pull never --network none --read-only \
-    --user "$runner_user" --cap-drop ALL --security-opt no-new-privileges \
-    --mount "type=bind,source=$out,target=/out" \
-    "$collector" --observations /out/observation.json --output /out/tls-review.json
-
-  python3 - "$out/tls-review.json" <<'PY'
-import json, pathlib, sys
-path = pathlib.Path(sys.argv[1])
-data = json.loads(path.read_text())
-if data.get("format") != "attestra-tls-observations" or data.get("version") != 1:
-    sys.exit(f"Unexpected output format in {path}")
-rows = data.get("observations") or []
-if len(rows) != 1 or rows[0].get("status") != "observed":
-    sys.exit(f"TLS observation did not succeed. Review status and reason in {path}")
-row = rows[0]
-if (row["tls"]["version"] != "TLSv1.3" or row["tls"]["keyExchangeGroup"].upper() != "X25519"
-        or not row["certificate"]["nameMatches"] or not row["certificate"]["chainTrusted"]):
-    sys.exit(f"Unexpected TLS or trust fields in {path}")
-print(f"Observed one TLS 1.3 endpoint with X25519 and a trusted, name-matching certificate. Review {path}")
-PY
-)
+sh ./tls-smoke-test.sh
 ```
 
-The success message points to `tls-review.json`. Expect one observation with the opaque endpoint ID, UTC observation time, `status: observed`, TLS 1.3, group X25519, and true `nameMatches` and `chainTrusted`. The JSON omits the fixture hostname, IP address, and certificate contents. Use **Import TLS observations** in Cryptographic Posture for a reviewed observation from an actual approved endpoint.
+The script generates a one-day fixture certificate and starts a persistent TLS 1.3 listener on an internal Docker network. It waits until port 8443 is listening before making either probe request. The listener ignores standard-input EOF, so detaching Docker leaves it available. The script publishes no host ports and contacts only the disposable endpoint. It removes the server, network, keys, and temporary files on exit.
+
+The script generates a five-minute local approval. It fills in a fresh UUID and UTC expiration for this endpoint.
+
+```json
+{
+  "ipv4": "10.231.53.4",
+  "hostname": "demo.test",
+  "endpointId": "e358a858-b0b6-4b07-be3d-a01a40a5e005",
+  "expiresAt": "YYYY-MM-DDTHH:MM:SS.mmmZ",
+  "port": 8443
+}
+```
+
+The example timestamp is a placeholder. If Docker reports a subnet overlap, edit `subnet` and `endpoint` in the downloaded script to use an unused private network and a reachable address within it.
+
+### Read both results
+
+The probe records the TLS handshake in both cases. The `--ca` option uses the fixture's public certificate to establish trust for that run. Running without `--ca` leaves the fixture outside the image's standard trust store.
+
+| Output file | With fixture `--ca` | `status` | `tls.version` / `tls.keyExchangeGroup` | `certificate.nameMatches` | `certificate.chainTrusted` |
+| --- | --- | --- | --- | --- | --- |
+| `tls-review-without-ca.json` | No | `observed` | `TLSv1.3` / `X25519` | `true` | `false` |
+| `tls-review-with-ca.json` | Yes | `observed` | `TLSv1.3` / `X25519` | `true` | `true` |
+
+Both reviewed files use the same opaque endpoint reference. The fixture hostname, IP address, and raw certificate stay on the local test runner. For your own approved endpoint, review the output before using **Import TLS observations** in Cryptographic Posture.
